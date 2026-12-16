@@ -1,0 +1,6 @@
+CREATE TABLE visits (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, zone_id BIGINT NOT NULL,
+ acuity TINYINT NULL, skill VARCHAR(20) NOT NULL, arrived DATETIME,
+ status VARCHAR(20) NOT NULL, vitals VARCHAR(500) NOT NULL,
+ FOREIGN KEY(zone_id) REFERENCES zones(id), INDEX(zone_id,status,arrived)
+) ENGINE=InnoDB;
