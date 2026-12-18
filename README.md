@@ -2,6 +2,10 @@
 
 **Synthetic-data simulation only. Software recommends and alerts; a clinician makes the medical decision.** The suggestion model demonstrates the Emergency Severity Index (ESI) decision sequence: immediate lifesaving intervention, high-risk presentation, then expected resource categories (two or more / one / none). It is not a validated ESI implementation. The PDF's example red flags prompt review; simple limits check data entry, not whether a reading is safe. No paediatric-specific protocol or clinical sign-off is claimed.
 
+## Resource flow (Module 2)
+
+Both modules share the root backend and frontend directories and npm installation. Module 2 uses backend/src/resource-*.mjs and frontend/resources/. Its server, login, and database remain separate. See [resource flow setup](./docs/resource-flow.md).
+
 ## Project layout
 
 ```text

@@ -2,7 +2,7 @@
 
 ## Before presenting
 
-Start MySQL 5.5.16 and run Start Windows.bat. Complete the first installation before the presentation. Keep the terminal open. Visit http://127.0.0.1:5050 in a regular window as admin@demo.test and in a private window as doctor@demo.test. Both use FlowDemo!55. Check that doctors are on duty in Roster. For a fresh set of demo visits, choose a new empty database name in backend/.env before starting.
+Start MySQL 5.5.16 and run Start Resources.bat. Complete the first installation before the presentation. Keep the terminal open. Visit http://127.0.0.1:5050 in a regular window as admin@demo.test and in a private window as doctor@demo.test. Both use FlowDemo!55. Check that doctors are on duty in Roster. For a fresh set of demo visits, choose a new empty database name in backend/.env.resources before starting.
 
 ## 0–1 minute | Explain the goal
 
@@ -16,11 +16,11 @@ Open these files side by side.
 
 | File | What to point out |
 |---|---|
-| frontend/src/ResourceApp.jsx | React state, navigation, login and fetch calls |
-| frontend/src/ResourcePages.jsx | The Confirm bed form submits the visit and bed IDs |
+| frontend/resources/src/ResourceApp.jsx | React state, navigation, login and fetch calls |
+| frontend/resources/src/ResourcePages.jsx | The Confirm bed form submits the visit and bed IDs |
 | frontend/css/resource-flow.css | Layout and bed status colours |
-| frontend/src/ResourceApp.jsx | Form submission, idle refresh and manual retry after a lost connection |
-| backend/src/server.mjs | Express receives JSON and checks the signed session |
+| frontend/resources/src/ResourceApp.jsx | Form submission, idle refresh and manual retry after a lost connection |
+| backend/src/resource-server.mjs | Express receives JSON and checks the signed session |
 | backend/src/resource-engine.mjs | action checks permissions and allocate records the bed assignment |
 | backend/db/migrations/V3__resource_flow.sql | The assignment table and unique keys that protect active assignments |
 | backend/src/resource-board.mjs | Simulated Module 1 queue for this demonstration |

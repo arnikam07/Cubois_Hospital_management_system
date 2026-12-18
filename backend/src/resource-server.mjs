@@ -2,7 +2,7 @@ import express from "express";
 import session from "express-session";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { install, transaction, verify } from "./mysql.mjs";
+import { install, transaction, verify } from "./resource-mysql.mjs";
 import { check } from "./resource-board.mjs";
 import { registerResourceRoutes } from "./resource-routes.mjs";
 await install();
@@ -58,7 +58,7 @@ app.post("/api/resources/logout", (req, res) =>
 registerResourceRoutes(app, transaction);
 app.use(
   express.static(
-    fileURLToPath(new URL("../../frontend/dist/", import.meta.url)),
+    fileURLToPath(new URL("../../frontend/resources/dist/", import.meta.url)),
   ),
 );
 app.use((err, req, res, next) => {

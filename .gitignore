@@ -2,3 +2,7 @@
 
 node_modules/
 frontend/dist/
+
+/backend/.env.resources
+frontend/resources/dist/
+*.log

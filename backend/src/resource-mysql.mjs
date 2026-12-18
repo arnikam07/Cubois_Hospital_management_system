@@ -2,7 +2,7 @@ import mysql from "mysql2/promise";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import dotenv from "dotenv";
-dotenv.config({ path: new URL("../.env", import.meta.url), quiet: true });
+dotenv.config({ path: new URL("../.env.resources", import.meta.url), quiet: true });
 const env = process.env;
 export const database = env.DB_NAME || "relay_node_demo";
 const options = {
