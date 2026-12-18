@@ -1,0 +1,45 @@
+-- V1__base_reference.sql (owner: Module 2)
+CREATE TABLE zones (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB;
+
+CREATE TABLE users (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('TRIAGE_NURSE','DOCTOR','COORDINATOR','CHARGE_NURSE','ADMIN') NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE staff (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE,
+  full_name VARCHAR(150) NOT NULL,
+  staff_type ENUM('DOCTOR','NURSE','PARAMEDIC') NOT NULL,
+  zone_id BIGINT NOT NULL,
+  CONSTRAINT fk_staff_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_staff_zone FOREIGN KEY (zone_id) REFERENCES zones(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE staff_skills (
+  staff_id BIGINT NOT NULL,
+  skill ENUM('TRAUMA','PAEDIATRICS','CARDIAC','GENERAL') NOT NULL,
+  PRIMARY KEY (staff_id, skill),
+  CONSTRAINT fk_skill_staff FOREIGN KEY (staff_id) REFERENCES staff(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE staff_shifts (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  staff_id BIGINT NOT NULL,
+  zone_id BIGINT NOT NULL,
+  shift_start DATETIME NOT NULL,
+  shift_end DATETIME NOT NULL,
+  status ENUM('SCHEDULED','ON_DUTY','COMPLETED','ABSENT') NOT NULL DEFAULT 'SCHEDULED',
+  INDEX idx_shift_zone_time (zone_id, shift_start),
+  CONSTRAINT fk_shift_staff FOREIGN KEY (staff_id) REFERENCES staff(id),
+  CONSTRAINT fk_shift_zone FOREIGN KEY (zone_id) REFERENCES zones(id)
+) ENGINE=InnoDB;
