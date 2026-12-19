@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { install, transaction, verify } from "./resource-mysql.mjs";
 import { check } from "./resource-board.mjs";
 import { registerResourceRoutes } from "./resource-routes.mjs";
+import bcrypt from "bcryptjs";
+import { resourceRoles, registrationOptions, registerUser } from "./registration.mjs";
 await install();
 const app = express();
 app.use(express.json({ limit: "64kb" }));
@@ -28,6 +30,12 @@ app.use("/api", (req, res, next) => {
     );
   next();
 });
+app.get("/api/resources/signup-options", async (req, res) => {
+  res.json(await transaction(q => registrationOptions(q, resourceRoles)));
+});
+app.post("/api/resources/signup", async (req, res) => {
+  res.status(201).json(await transaction(q => registerUser(q, req.body, resourceRoles, password => bcrypt.hash(password, 12))));
+});
 app.post("/api/resources/login", async (req, res) => {
   const { email, password } = req.body;
   check(
@@ -38,11 +46,11 @@ app.post("/api/resources/login", async (req, res) => {
   const [u] = await transaction((q) =>
     q(
       "SELECT id,password_hash FROM users WHERE email=? AND is_active=1",
-      email,
+      email.trim(),
     ),
   );
   check(
-    u && verify(password, u.password_hash),
+    u && (u.password_hash.startsWith('$2') ? await bcrypt.compare(password, u.password_hash) : verify(password, u.password_hash)),
     "Check email and password",
     401,
   );

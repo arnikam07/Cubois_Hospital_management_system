@@ -37,7 +37,7 @@ All training accounts use **FlowDemo!55**. For the Short stay zone append 2b bef
 
 ## Project map
 
-- frontend/resources/src/ResourceApp.jsx handles login, session state, API calls and navigation. ResourcePages.jsx contains the eight screen components and reusable forms. resource-flow.css defines responsive layouts.
+- [ResourceApp.jsx](../frontend/resources/src/ResourceApp.jsx) handles login, session state, API calls and navigation. [ResourcePages.jsx](../frontend/resources/src/ResourcePages.jsx) contains the resource screens and reusable action forms. Both modules share the Figma-derived components in [ui.jsx](../frontend/src/ui.jsx) and responsive styling in [command.css](../frontend/css/command.css); the earlier resource stylesheets are no longer imported.
 - backend/src/resource-server.mjs serves the Vite build and JSON endpoints. resource-mysql.mjs manages mysql2 connections, schema setup and fictional staff and visits. resource-board.mjs filters by zone and computes dashboard data. resource-engine.mjs validates submissions, locks the zone and commits related changes together.
 - backend/db/migrations runs in filename order on first startup. V1 and V3 are the supplied tables with the last zones(id) reference corrected. The standalone setup loads backend/tests/fixtures/demo-visits.sql between V1 and V3. V2 is reserved for Module 1. V4 adds an action and access log with unique retry tokens.
 

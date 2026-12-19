@@ -1,10 +1,30 @@
-import React, { useState, useEffect, useRef } from "react";
-
+﻿import React, { useState, useEffect, useRef } from "react";
 import { Pages, Context } from "./ResourcePages";
-import "../css/resource-flow.css";
+import { Shell, SignIn, Icon, Section, primary, secondary } from "../../src/ui";
+import { moduleUrl, initialPage } from "../../src/navigation";
 
+const titles = {
+  Overview: "Capacity dashboard",
+  Queue: "Priority queue",
+  Beds: "Bed board",
+  Inbound: "Ambulance pre-alerts",
+  Roster: "Staff roster",
+  Transfers: "Disposition / transfer",
+  Handover: "Shift handover",
+  History: "Audit history",
+};
+const pages = Object.fromEntries(
+  Object.entries(titles).map(([key, value]) => [value, key]),
+);
+const serverPage = (view) =>
+  pages[view] ||
+  (view === "Confirm bed assignment"
+    ? "Beds"
+    : view === "New pre-alert"
+      ? "Inbound"
+      : "Queue");
 async function api(route, body) {
-  const r = await fetch(
+  const response = await fetch(
     "/api/resources/" + route,
     body
       ? {
@@ -14,32 +34,75 @@ async function api(route, body) {
         }
       : {},
   );
-  const value = await r.json();
-  if (!r.ok) throw Object.assign(Error(value.error), { status: r.status });
+  let value;
+  try {
+    value = await response.json();
+  } catch {
+    throw Error("The resource server is unavailable. Please retry.");
+  }
+  if (!response.ok)
+    throw Object.assign(Error(value.error || "Request failed"), {
+      status: response.status,
+    });
   return value;
 }
-function ResourceApp() {
+export default function ResourceApp() {
   const [data, set] = useState(null),
     [message, msg] = useState(""),
     [pending, save] = useState(null),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [loading, setLoading] = useState(true),
+    [online, setOnline] = useState(false);
+  const [view, setView] = useState("Priority queue"),
+    [selection, select] = useState({});
   const version = useRef(0),
-    dirty = useRef(false);
-  async function load(page = "", quiet = false) {
+    dirty = useRef(false),
+    sending = useRef(false);
+  async function load(target = "", quiet = false) {
     const id = ++version.current;
     try {
-      const next = await api("board?page=" + encodeURIComponent(page));
-      if (id !== version.current) return;
+      let next = await api(
+        "board" +
+          (target ? "?page=" + encodeURIComponent(serverPage(target)) : ""),
+      );
+      if (!target) {
+        const preferred = initialPage(Object.values(titles), "Priority queue");
+        if (
+          next.u.pages.includes(serverPage(preferred)) &&
+          next.page !== serverPage(preferred)
+        )
+          next = await api(
+            "board?page=" + encodeURIComponent(serverPage(preferred)),
+          );
+        target = next.u.pages.includes(serverPage(preferred))
+          ? preferred
+          : titles[next.page];
+      }
+      if (id !== version.current) return false;
       set(next);
-      save(JSON.parse(sessionStorage.getItem("pending" + next.u.id) || "null"));
+      setView(target);
+      setOnline(true);
+      try {
+        save(
+          JSON.parse(sessionStorage.getItem("pending" + next.u.id) || "null"),
+        );
+      } catch {
+        save(null);
+      }
       if (!quiet) dirty.current = false;
+      return true;
     } catch (e) {
-      if (e.status === 401) set(null);
-      else msg(e.message);
+      if (id !== version.current) return false;
+      if (e.status === 401) {
+        set(null);
+        save(null);
+      } else msg(e.message);
+      setOnline(false);
+      return false;
     }
   }
   useEffect(() => {
-    load();
+    load().finally(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (!data) return;
@@ -47,162 +110,222 @@ function ResourceApp() {
       if (
         !document.hidden &&
         !dirty.current &&
-        !busy &&
+        !sending.current &&
         !pending &&
         document.activeElement === document.body
       )
-        load(data.page, true);
+        load(view, true);
     }, 15000);
     return () => clearInterval(timer);
-  }, [data, busy, pending]);
+  }, [data, view, pending]);
   function queue(value) {
-    sessionStorage.setItem("pending" + data.u.id, JSON.stringify(value));
+    try {
+      sessionStorage.setItem("pending" + data.u.id, JSON.stringify(value));
+    } catch {
+      msg(
+        "Session storage unavailable. Keep this tab open to retry the pending operation.",
+      );
+    }
     save(value);
   }
+  async function go(target, selected) {
+    if (sending.current) return;
+    if (
+      dirty.current &&
+      !window.confirm("Leave this form and discard unsaved changes?")
+    )
+      return;
+    if (await load(target)) {
+      select(selected || {});
+      msg("");
+      location.hash = target;
+      window.scrollTo(0, 0);
+    }
+  }
   async function send(body) {
-    if (busy) return;
+    if (sending.current) return false;
+    sending.current = true;
     lock(true);
     try {
       await api("action", body);
       queue(null);
+      dirty.current = false;
       msg("Saved · " + body.op);
-      await load(data.page);
+      await load(view);
       return true;
     } catch (e) {
       if (e instanceof TypeError) {
         queue(body);
+        setOnline(false);
         msg("Connection lost. Review the pending operation before retrying.");
       } else {
         msg(e.message);
-        if (e.status === 401) set(null);
+        if (e.status === 401) {
+          version.current++;
+          set(null);
+          save(null);
+        }
       }
+      return false;
     } finally {
+      sending.current = false;
       lock(false);
     }
   }
-  const brand = (
-    <strong>
-      <i>✚</i> Relay ED
-    </strong>
-  );
-  if (!data)
+  if (loading)
     return (
-      <main className="login">
-        <section>
-          {brand}
-          <h1>Shift sign-in</h1>
-          <p>Resource allocation & ward flow</p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await api(
-                  "login",
-                  Object.fromEntries(new FormData(e.currentTarget)),
-                );
-                msg("");
-                await load();
-              } catch (err) {
-                msg(err.message);
-              }
-            }}
-          >
-            <label>
-              Work email
-              <input
-                type="email"
-                name="email"
-                placeholder="desk@demo.test"
-                required
-              />
-            </label>
-            <label>
-              Password
-              <input type="password" name="password" required />
-            </label>
-            <button>Sign in →</button>
-          </form>
-          <p>Training environment · Fictional data only</p>
-          {message && <div className="flash">{message}</div>}
-        </section>
+      <main className="grid min-h-screen place-items-center bg-[#f5f7fb]">
+        <p role="status">Loading ED Command…</p>
       </main>
     );
-  const { u, page } = data;
-  const Screen = Pages[page];
+  if (!data)
+    return (
+      <SignIn
+        module="Resource flow"
+        otherHref={moduleUrl("triage", "Priority queue")}
+        error={message}
+        busy={busy}
+        loadOptions={() => api("signup-options")}
+        submit={async (f, signup) => {
+          if (sending.current) return;
+          sending.current = true;
+          lock(true);
+          try {
+            const values = Object.fromEntries(f);
+            if (signup) await api("signup", values);
+            await api("login", {email: values.email, password: values.password});
+            msg("");
+            await load();
+          } catch (e) {
+            msg(e.message);
+          } finally {
+            sending.current = false;
+            lock(false);
+          }
+        }}
+      />
+    );
+  const { u } = data;
   const free = data.beds.filter((b) => b.state === "AVAILABLE");
   const doctors = (data.staff || []).filter(
     (s) => s.duty && s.staff_type === "DOCTOR",
   );
   const can = (op) => u.ops.includes(op);
+  const Screen = Pages[view];
+  const allowed = u.pages.map((p) => titles[p]);
+  const links =
+    u.staff_type === "PARAMEDIC"
+      ? {}
+      : {
+          Reassessment: moduleUrl("triage", "Reassessment"),
+          "Alerts inbox": moduleUrl("triage", "Alerts inbox"),
+        };
+  const special = !Object.values(titles).includes(view);
   return (
     <Context.Provider
-      value={{ ...data, doctors, can, free, send, busy: busy || !!pending }}
+      value={{
+        ...data,
+        doctors,
+        can,
+        free,
+        send,
+        busy: busy || !!pending,
+        go,
+        selection,
+        view,
+      }}
     >
-      <aside>
-        {brand}
-        <small>WARD FLOW</small>
-        {u.pages.map((p) => (
-          <button
-            key={p}
-            className={"nav " + (p === page ? "on" : "")}
-            onClick={() => {
-              msg("");
-              load(p);
-              window.scrollTo(0, 0);
-            }}
-          >
-            {p}
-          </button>
-        ))}
-        <footer>
-          {u.full_name}
-          <small>{u.role.replaceAll("_", " ")}</small>
-          <button
-            onClick={async () => {
-              await api("logout", {});
-              version.current++;
-              set(null);
-              msg("");
-            }}
-          >
-            Sign out
-          </button>
-        </footer>
-      </aside>
-      <main onInput={() => (dirty.current = true)}>
-        <header>
-          <div>
-            <small>{u.name.toUpperCase()}　/　EMERGENCY DEPARTMENT</small>
-            <h1>{page}</h1>
-          </div>
-          <button onClick={() => load(page)}>↻ Refresh</button>
-        </header>
-        <p className="notice">
-          Simulation only · Use fictional data. Clinicians confirm care
-          decisions.
-        </p>
-        {message && (
-          <div role="status" className="flash" onClick={() => msg("")}>
-            {message}
-          </div>
-        )}
+      <Shell
+        page={view}
+        go={go}
+        user={u}
+        zone={u.name}
+        allowed={allowed}
+        links={links}
+        online={online}
+        notice={message}
+        onInput={(e) => {
+          if (e.target.closest("form")) dirty.current = true;
+        }}
+        logout={async () => {
+          if (sending.current) return;
+          try {
+            await api("logout", {});
+            version.current++;
+            set(null);
+            save(null);
+            msg("");
+          } catch (e) {
+            msg(e.message);
+          }
+        }}
+        back={
+          special
+            ? () =>
+                go(
+                  view === "Confirm bed assignment"
+                    ? "Bed board"
+                    : view === "New pre-alert"
+                      ? "Ambulance pre-alerts"
+                      : "Priority queue",
+                )
+            : null
+        }
+        action={
+          view === "Priority queue" && can("simulate") ? (
+            <button
+              className={`${primary} shadow-sm`}
+              onClick={() => go("New arrival")}
+            >
+              <Icon name="plus" size={18} />
+              New arrival
+            </button>
+          ) : view === "Ambulance pre-alerts" && can("reserve") ? (
+            <button className={primary} onClick={() => go("New pre-alert")}>
+              <Icon name="plus" size={18} />
+              New pre-alert
+            </button>
+          ) : null
+        }
+      >
         {pending && (
-          <section>
-            Pending · {pending.op}
-            <pre>{JSON.stringify(pending, null, 2)}</pre>
-            <button onClick={() => send(pending)}>Retry</button>
-            <button onClick={() => queue(null)}>Discard</button>
-          </section>
+          <Section title="Pending operation">
+            <div className="grid gap-3 p-5 text-sm">
+              <p>
+                Review this unsynced {pending.op} operation before retrying.
+              </p>
+              <pre className="whitespace-pre-wrap break-words">
+                {JSON.stringify(pending, null, 2)}
+              </pre>
+              <div className="flex gap-2">
+                <button
+                  className={primary}
+                  disabled={busy}
+                  onClick={() => send(pending)}
+                >
+                  Retry
+                </button>
+                <button
+                  className={secondary}
+                  disabled={busy}
+                  onClick={() => queue(null)}
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          </Section>
         )}
-        <Screen key={page} />
-      </main>
+        {Screen ? (
+          <Screen key={view + JSON.stringify(selection)} />
+        ) : (
+          <Section title="Unavailable">
+            <p className="p-5">
+              This page is not available for your assigned role.
+            </p>
+          </Section>
+        )}
+      </Shell>
     </Context.Provider>
-  );
-}
-export default function ResourceFlow() {
-  return (
-    <div className="resource-flow">
-      <ResourceApp />
-    </div>
   );
 }

@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {Engine,check} from './engine.mjs';
 import {localDatabase} from './mysql.mjs';
 import {HospitalEngine} from './hospital-engine.mjs';
+import {clinicalRoles, registrationOptions, registerUser} from './registration.mjs';
 const db=localDatabase();
 const nativeSchema=await db.one("SELECT 1 AS present FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='visits' AND column_name='current_acuity'");
 const engine=nativeSchema?new HospitalEngine(db):new Engine(db);
@@ -39,6 +40,11 @@ http.createServer(async(req,res)=>{
   function json(data,status=200){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
   try{
     const path=req.url;
+    if(path==='/auth/signup-options' && req.method==='GET')return json(await registrationOptions(db.all,clinicalRoles));
+    if(path==='/auth/signup' && req.method==='POST'){
+      const data=await readBody(req);
+      return json(await db.tx(()=>registerUser(db.all,data,clinicalRoles,password=>bcrypt.hash(password,12))),201);
+    }
     if(req.method==='GET' && (path==='/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path))){
       const asset=path==='/'?'index.html':path.slice(1);
       res.setHeader('Content-Type',types[asset.split('.').pop()]);

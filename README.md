@@ -6,6 +6,16 @@
 
 Both modules share the root backend and frontend directories and npm installation. Module 2 uses backend/src/resource-*.mjs and frontend/resources/. Its server, login, and database remain separate. See [resource flow setup](./docs/resource-flow.md).
 
+## ED Command frontend
+
+Both modules now use the supplied Figma Make design: the navy navigation, Inter typography, page headers, summary cards, queue filters, acuity badges, tables, forms, and mobile navigation. Shared presentation components live in [ui.jsx](./frontend/src/ui.jsx), with the reference's Tailwind 4.2.2 styling compiled through Vite from [command.css](./frontend/css/command.css). The supplied favicon is included. React remains JavaScript/JSX; the existing Jinja shell, Node/Express servers, MySQL adapters, business rules, permissions, and separate module sessions are unchanged.
+
+The reference's fictional client-side data and freely selectable demo roles are not used in the connected application. Data and permissions come from the existing APIs. Clinical observations still require a separate acuity confirmation; operations retain their existing assignment, disposition, reservation, roster, and handover rules. The backend does not supply every reference display field (such as patient names); the interface shows available visit identifiers rather than inventing values.
+
+Sidebar links between the modules default to clinical port 3000 and resource port 5050. For different deployment addresses, set `VITE_TRIAGE_URL` and `VITE_RESOURCE_URL` when building. Each module still requires its own sign-in. This frontend change does not merge their databases or visit identifiers.
+
+Run `npm run build` and `npm run build:resources` to update both served frontends. Run `npm run test:ui` for browser regression checks covering clinical confirmation, required override reasons, alert acknowledgement, read-only roles, bed assignment, retry tokens, navigation, and desktop/mobile overflow. These tests use synthetic isolated fixtures, not hospital data. They use installed Microsoft Edge on Windows; elsewhere install Chromium with `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL` to an installed browser channel. Existing backend checks remain `npm test` and `npm run test:resources` (the latter requires the resource database settings).
+
 ## Project layout
 
 ```text
