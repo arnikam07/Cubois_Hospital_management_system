@@ -8,7 +8,7 @@ const port = 15000 + Math.floor(Math.random() * 25000);
 const db = "relay_test_" + Date.now();
 const server = spawn(
   process.execPath,
-  [fileURLToPath(new URL("../src/server.mjs", import.meta.url))],
+  [fileURLToPath(new URL("../src/resource-server.mjs", import.meta.url))],
   {
     env: { ...process.env, PORT: port, DB_NAME: db },
     stdio: ["ignore", "pipe", "inherit"],

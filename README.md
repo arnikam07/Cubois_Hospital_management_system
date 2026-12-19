@@ -1,59 +1,83 @@
-# Relay ED | Module 2 — Resource Allocation and Ward Flow
+# Module 1 · ED triage and acuity engine
 
-A local training simulation built with React 19, Vite 7, Node.js, Express 5, mysql2 and MySQL 5.5.16. Use fictional data only. Clinicians confirm care decisions. Keep the application and legacy MySQL server local. Read MERGE.md before combining repositories. See PRESENTATION.md for the demo script.
+**Synthetic-data simulation only. Software recommends and alerts; a clinician makes the medical decision.** The suggestion model demonstrates the Emergency Severity Index (ESI) decision sequence: immediate lifesaving intervention, high-risk presentation, then expected resource categories (two or more / one / none). It is not a validated ESI implementation. The PDF's example red flags prompt review; simple limits check data entry, not whether a reading is safe. No paediatric-specific protocol or clinical sign-off is claimed.
 
-## Windows quick start
+## Resource flow (Module 2)
 
-1. Extract the entire ZIP to a new folder. Keep frontend and backend together. Install **Node.js 24 LTS** including npm. Start your existing **MySQL 5.5.16** service. No Python, Apache or MySQL upgrade is required.
-2. Copy **backend/.env.example** to **backend/.env**. From the project folder in Command Prompt you can run `copy backend\.env.example backend\.env`. Open the copy in a text editor. Set DB_USER, DB_PASSWORD, DB_PORT and DB_HOST for your local server. Keep the password quoted and the file private. The default blank password works only if your account actually has one.
-3. Leave DB_NAME as **relay_node_demo** for a fresh installation. Use an account permitted to create a database, create tables and read and write data. You can also create an empty database of that name with character set utf8 first and grant access to it. Keep any previous Flask database and your teammate’s database separate.
-4. Double-click **Start Windows.bat**. It copies the example settings if no .env exists, installs missing packages, builds the React UI and starts Node. The first installation needs internet access. Keep the window open.
-5. Visit **http://127.0.0.1:5050** after the server prints the address. Start with **admin@demo.test** and **FlowDemo!55**. Stop with Ctrl+C. Restarting signs users out and preserves the database.
+Both modules share the root backend and frontend directories and npm installation. Module 2 uses backend/src/resource-*.mjs and frontend/resources/. Its server, login, and database remain separate. See [resource flow setup](./docs/resource-flow.md).
 
-## Manual startup on Windows, Linux or macOS
+## ED Command frontend
 
-Run these commands from the project root after configuring backend/.env.
+Both modules now use the supplied Figma Make design: the navy navigation, Inter typography, page headers, summary cards, queue filters, acuity badges, tables, forms, and mobile navigation. Shared presentation components live in [ui.jsx](./frontend/src/ui.jsx), with the reference's Tailwind 4.2.2 styling compiled through Vite from [command.css](./frontend/css/command.css). The supplied favicon is included. React remains JavaScript/JSX; the existing Jinja shell, Node/Express servers, MySQL adapters, business rules, permissions, and separate module sessions are unchanged.
+
+The reference's fictional client-side data and freely selectable demo roles are not used in the connected application. Data and permissions come from the existing APIs. Clinical observations still require a separate acuity confirmation; operations retain their existing assignment, disposition, reservation, roster, and handover rules. The backend does not supply every reference display field (such as patient names); the interface shows available visit identifiers rather than inventing values.
+
+Sidebar links between the modules default to clinical port 3000 and resource port 5050. For different deployment addresses, set `VITE_TRIAGE_URL` and `VITE_RESOURCE_URL` when building. Each module still requires its own sign-in. This frontend change does not merge their databases or visit identifiers.
+
+Run `npm run build` and `npm run build:resources` to update both served frontends. Run `npm run test:ui` for browser regression checks covering clinical confirmation, required override reasons, alert acknowledgement, read-only roles, bed assignment, retry tokens, navigation, and desktop/mobile overflow. These tests use synthetic isolated fixtures, not hospital data. They use installed Microsoft Edge on Windows; elsewhere install Chromium with `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL` to an installed browser channel. Existing backend checks remain `npm test` and `npm run test:resources` (the latter requires the resource database settings).
+
+## Project layout
+
+```text
+Hospital Management System/
+├── backend/
+│   ├── src/                 server.mjs (HTTP), engine.mjs (triage), mysql.mjs (database)
+│   ├── db/migrations/       V2__triage.sql (Module 1 schema)
+│   ├── tests/               triage.test.mjs, test-store.mjs
+│   ├── .env.example         shared blank configuration
+│   └── .env                 private local configuration; not committed
+├── frontend/
+│   ├── src/main.jsx         React entry point and triage UI
+│   ├── css/styles.css       shared styles
+│   ├── index.html           Jinja template for the HTML shell
+│   └── vite.config.mjs      Jinja rendering, React build and dev API proxy
+├── package.json             shared commands and dependency versions
+├── package-lock.json        reproducible npm installs
+├── .gitignore
+├── Hospital ED Triage Two-Module Plan.pdf
+└── README.md
+```
+
+For a new checkout, copy [backend/.env.example](./backend/.env.example) to `backend/.env` and enter your own local MySQL settings. Use the root npm scripts for both layers. Vite renders the Jinja shell using a JavaScript implementation; React owns the interactive screens. Do not put credentials or patient data in the template. Keep each module's business logic, tests, and numbered migrations separate within these shared folders. Generated directories (`node_modules/` and `frontend/dist/`) are not source files.
+
+| Directory | Responsibility |
+| --- | --- |
+| [frontend/](./frontend/) | Browser interface: React components in src/, CSS in css/, built with Vite. |
+| [backend/src/](./backend/src/) | HTTP routes, triage rules, scheduling, and persistence. |
+| [backend/tests/](./backend/tests/) | Automated tests for Module 1 behavior. |
+| [backend/db/migrations/](./backend/db/migrations/) | Module 1 database schema. |
+
+Node serves the built React app. For frontend development, run npm run dev alongside the backend; Vite proxies API requests to port 3000.
+
+## Run the demo
+
+**Existing hospital database:** If your visits table contains `current_acuity` and your database has `reassessment_tasks`, do not apply the alternative V2 demo schema over it. The server selects the hospital adapter automatically. For a new installation of this existing schema, apply [the Module 1 audit extension](./backend/db/migrations/triage_activity.sql) once. Arrival registration uses the existing numeric patient ID and validates age against the registered birth date. The shared users, staff, and zones must be populated before staff can sign in.
+
+Use Node.js 24. From the project root, run:
 
     npm ci
     npm run build
+
+Fill in MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD in backend/.env (local host and port default to 127.0.0.1:3306). The Node backend connects through mysql2 to your existing local MySQL database. Startup does not run migrations or create users. Use a synthetic project database with Module 1 tables and existing active staff, users and zones.
+
     npm start
 
-For development keep the backend running on port 5050. In another terminal run `npm run dev` from the root. Open the address Vite prints, normally http://127.0.0.1:5173. Vite proxies /api requests to Node. The Windows launcher uses the built version, so only one server is needed for your presentation.
+Open http://127.0.0.1:3000 and sign in with your staff email and password. The backend checks the bcrypt hash and obtains the role and zone from MySQL. For the local synthetic accounts, use triage@example.invalid, charge@example.invalid or doctor@example.invalid with password TriageDesk!2026. Sign out to switch roles; use separate browser profiles for simultaneous sessions.
 
-## Accounts
+1. Register an arrival. Reusing the same patient ID before closure requires explicit duplicate confirmation.
+2. Open the visit. Enter vitals, discriminators, high-risk/lifesaving findings and expected resources. Recording a reading displays a suggestion but does not change the confirmed acuity.
+3. Confirm a level; changing the suggestion requires a reason. In the zone queue, assessed patients sort by confirmed level ascending, red-flag count descending, arrival time, then ID. Unassessed arrivals remain explicitly marked awaiting triage.
+4. For reassessment, open the due list, record another assessment, then confirm it. Demonstration intervals for levels 1–5 are 2, 10, 30, 60 and 120 minutes. Level 1 means immediate clinical attention; its interval is not permission to wait. Expiry adds a prompt, never an automatic level change.
+5. Try a synthetic SpO₂ of 89%. The registering nurse's inbox gets the alert. Leave it unacknowledged: after two minutes it routes to the zone charge nurse, then after another two minutes to the zone duty doctor. Acknowledgement requires a reason.
+6. Add another observation and select a measurement in the trend chart to compare the last 20 readings by time.
+7. Inspect the visit audit for proposal, confirmation, override, reassessment, escalation and acknowledgement details. Database triggers reject audit edits and deletion.
 
-All training accounts use **FlowDemo!55**. For the Short stay zone append 2b before @, for example desk2b@demo.test.
+Run the automated suite with `npm test`. The tests advance a simulated clock instead of sleeping for clinical deadlines.
 
-| Email | Role and capabilities |
-|---|---|
-| admin@demo.test | Administrative access, simulated arrivals, assignments, shift planning, skill overrides and history |
-| charge@demo.test | Charge nurse with the same supervisory controls |
-| desk@demo.test | Coordinator, assignments, beds, ambulance reservations and departures |
-| doctor@demo.test | Dr Mira Roy, general and cardiac |
-| doctor2@demo.test | Dr Dev Sen, general and trauma |
-| doctor3@demo.test | Dr Ana Das, general and paediatrics |
-| nurse@demo.test | Triage nurse, confirms ambulance arrivals with clinician-supplied levels |
-| medic@demo.test | Paramedic with inbound reservation access only |
+## Integration boundary
 
-## Project map
+[V2__triage.sql](./backend/db/migrations/V2__triage.sql) defines the six Module 1 tables for local MySQL 5.5.6. On a new project database, apply it after the base reference migration. MySQL 5.5 does not enforce CHECK clauses; validation is performed in the backend. Audit UPDATE and DELETE are rejected by triggers. Tests use an isolated SQLite fixture only; the running application has no SQLite fallback.
 
-- frontend/src/ResourceApp.jsx handles login, session state, API calls and navigation. ResourcePages.jsx contains the eight screen components and reusable forms. resource-flow.css defines responsive layouts.
-- backend/src/server.mjs serves the Vite build and JSON endpoints. mysql.mjs manages mysql2 connections, schema setup and fictional staff and visits. resource-board.mjs filters by zone and computes dashboard data. resource-engine.mjs validates submissions, locks the zone and commits related changes together.
-- backend/db/migrations runs in filename order on first startup. V1 and V3 are the supplied tables with the last zones(id) reference corrected. The standalone setup loads backend/tests/fixtures/demo-visits.sql between V1 and V3. V2 is reserved for Module 1. V4 adds an action and access log with unique retry tokens.
+The authenticated `GET /queue` exposes the session's zone queue. [Engine](./backend/src/engine.mjs) also exposes `getPriorityQueue(zone)`. Queue rows contain visit ID, zone ID, confirmed level (null before confirmation), status, epoch-millisecond arrival time, red-flag score and reassessment indicator. Status vocabulary: UNTRIAGED, WAITING, CLOSED. In-process AcuityChanged events publish after commit with visitId, zone, previous, level and assessment; immutable event rows retain the history. Authorized nurse requests to `POST /Encounter/:id/close` end queue tracking with a reason and expected version; this does not perform a disposition. Browser updates use server-sent events and the next scheduled deadline, not a one-second polling loop.
 
-## Testing and troubleshooting
-
-From the project root run **npm test**. It starts a separate Node server on a temporary local port and creates a new relay_test_* database. The tests retain that database for inspection. They check priority ordering, role and zone checks, concurrent bed claims, overrides, transfer confirmation, turnover, reservations, repeated requests, shifts, forecasting and handover. The testing account needs permission to create databases.
-
-- If connection is refused, check that MySQL is running and DB_PORT is correct. For access denied check DB_USER, DB_PASSWORD and database grants. Restart after editing .env.
-- If first setup was interrupted, choose a fresh unused DB_NAME. A fresh name also resets the presentation data without erasing earlier work.
-- Initial shifts end 11 hours after setup. Schedule a new non-overlapping shift in Roster and click ON DUTY. Only shifts covering MySQL server time count. Release active cases before completing a shift.
-- If a dependency install was interrupted, repeat the manual npm ci steps. Use a current Chrome or Edge browser. If port 5050 is busy, close the old local server.
-
-## Scope and assumptions
-
-The sample visit queue uses clinician-supplied ESI levels, then arrival time and visit ID. A doctor can have multiple cases, with one active doctor per visit. Supervisors can override skill mismatches with a recorded reason. The simulated Module 1 integration reads and updates the demo visits table. Before combining modules, use Module 1 V2 in place of the test fixture and replace the simulated visit operations in resource-engine.mjs, resource-board.mjs and mysql.mjs with the teammate's agreed queue, visit lifecycle and event interfaces. Match signed BIGINT visit IDs. The separate Module 1 clinical engine is outside this project.
-
-The dashboard uses first assignment as a proxy for door-to-doctor time over the past 24 hours. The next two full clock hours use up to four matching prior weeks, starting with one seeded week. The warning compares expected arrivals with current free beds. Idle screens refresh every 15 seconds. Refresh manually after editing.
-
-A failed network submission stays in the current tab’s session storage for review and manual retry. Only one pending action is supported. Closing the tab can discard it. A unique request token guards against double submission. Database errors require review. Sessions use local memory and password hashes use scrypt. The demo lacks clinical validation, production encryption at rest and tamper-proof auditing.
+This local simulation uses existing active staff identities and their assigned zones. It does not supply Module 2 authentication, clinician rostering, external paging, or production delivery guarantees.

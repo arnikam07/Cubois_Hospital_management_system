@@ -1,6 +1,8 @@
+/backend/.env
+
 node_modules/
-dist/
-.env
+frontend/dist/
+
+/backend/.env.resources
+frontend/resources/dist/
 *.log
-.env.*
-!.env.example

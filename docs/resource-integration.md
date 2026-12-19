@@ -1,3 +1,5 @@
+Historical standalone integration notes (paths below refer to the original module-2 branch). For the current layout and commands see [Resource flow](./resource-flow.md).
+
 # GitHub integration guide | Hospital Management System
 
 This folder is a working standalone Module 2 project. The supplied Module 1 directory tree identifies common paths. Its code, authentication protocol and visit schema have not been supplied. Test integration in a branch with a new database.

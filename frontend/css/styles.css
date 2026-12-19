@@ -1,3 +1,9 @@
-body {
-  margin: 0;
-}
+*{box-sizing:border-box}
+body{max-width:1000px;margin:auto;padding:24px;background:#f3f7f6;color:#123632;font:16px/1.5 system-ui}
+section,form{background:white;border:1px solid #c3d6d2;padding:16px;margin:12px 0;border-radius:8px}
+label{display:inline-grid;margin:4px;gap:3px}
+input,select,button{font:inherit;padding:6px}
+button{background:#125d54;color:white;border:0;border-radius:4px;margin:4px;cursor:pointer}
+#message{position:sticky;top:0;background:#fff2d1}
+canvas{max-width:100%}
+li{margin:6px 0}
